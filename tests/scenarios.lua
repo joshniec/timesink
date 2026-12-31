@@ -968,3 +968,21 @@ near(
   1120
 )
 assert(not TimeSinkDB.chars["Twin-R"])
+
+-- The line under the name follows the character and filters being looked at.
+do
+  local store = C.stores.leveling
+  store.online, C.stores.levelingGroup.online = 7200, 0
+  C.stores.max.online, C.stores.maxGroup.online = 3600, 0
+  store.dead.n, store.dead.t = 1, 720
+  store.routes, C.stores.max.routes = {}, {}
+  ns.forget()
+  SlashCmdList.TIMESINK("")
+  assert(TimeSinkWindow.headline.text == "3h 0m tracked, 12m lost (6.7%)", TimeSinkWindow.headline.text)
+  local check = TimeSinkWindow.checks.hideMaxLevel
+  check.checked = true
+  check.OnClick(check)
+  assert(TimeSinkWindow.headline.text == "2h 0m tracked, 12m lost (10.0%)", TimeSinkWindow.headline.text)
+  check.checked = false
+  check.OnClick(check)
+end

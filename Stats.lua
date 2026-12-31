@@ -28,6 +28,13 @@ local function duration(s)
   return string.format("%dm %ds", m, s % 60)
 end
 
+-- Whole minutes, for text that shouldn't tick every second.
+local function minutes(s)
+  local m = math.floor(s / 60)
+  if m >= 60 then return string.format("%dh %dm", math.floor(m / 60), m % 60) end
+  return m .. "m"
+end
+
 local function money(copper)
   copper = math.floor(copper + 0.5)
   local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
@@ -257,7 +264,7 @@ local function flightSplit(id, store, play)
   }
 end
 
--- "All Time" or "This Session": what was lost, split up, and the playtime.
+-- "All Time" or "This Session": what was lost, split up.
 local function overview(id, name, store)
   local loot, fly = lootTotal(store), flightTotal(store)
   local dead = store.dead
@@ -274,7 +281,6 @@ local function overview(id, name, store)
           children = dead.t > 0 and function() return deathSplit(id .. "/dead", dead, store.online) end },
         { id = id .. "/afk", name = "AFK (Not in the Total)", n = store.afk.times, t = afkTime,
           children = afkTime > 0 and function() return afkSplit(id .. "/afk", store.afk) end },
-        { id = id .. "/played", text = "Out of " .. duration(store.online) .. " played, not counting time AFK" },
       }
     end,
   }
@@ -699,10 +705,13 @@ local function characterSection(playing)
   }
 end
 
+local headline   -- the line under the character's name
+
 function ns.buildTree()
   local playing = statsFor(playingId())
   local all = viewedId() == playingId() and playing or statsFor(viewedId())
   local allTime = overview("all", "All Time", all)
+  headline = string.format("%s tracked, %s lost (%s)", minutes(allTime.play), minutes(allTime.t), percent(allTime.t, allTime.play))
   return {
     characterSection(playing),
     { id = "overview", name = "Time Lost", section = true, t = allTime.t, play = allTime.play, children = function()
@@ -892,6 +901,7 @@ function ns.changed()
   lastDraw = GetTime()
   window.who:SetText(describe(viewedId()))
   window.entries = ns.visibleRows()
+  window.headline:SetText(headline)
   window.list:SetHeight(#window.entries * ROW_HEIGHT)
   drawVisible()
 end
@@ -979,7 +989,9 @@ local function createWindow()
   title:SetPoint("TOP", plate, "TOP", 0, -14)
   title:SetText("TimeSink")
   f.who = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  f.who:SetPoint("TOPLEFT", 26, -48)
+  f.who:SetPoint("TOPLEFT", 26, -39)
+  f.headline = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  f.headline:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -4)
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -6, -6)
 

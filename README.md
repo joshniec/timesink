@@ -1,3 +1,5 @@
+<img src=".github/logo.png" alt="TimeSink logo: a pocket watch whose face is swirling down a drain" width="160" align="right">
+
 # TimeSink
 
 **Where does your playtime actually go?** TimeSink keeps count for World of Warcraft: Forever, starting with the thing you never think about: all those 5 second cast bars on quest objects.

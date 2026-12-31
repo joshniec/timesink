@@ -1,0 +1,34 @@
+# Publishing a release on GitHub tests the addon, builds the zip, attaches it to
+# the release and uploads it to CurseForge. The upload needs:
+#   * a repository secret CF_API_KEY, a CurseForge API token
+#   * the line "## X-Curse-Project-ID: <number>" in TimeSink.toc
+# Without them, only the zip on GitHub is made.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check that the tag matches the version in TimeSink.toc
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n 's/^## Version: *//p' TimeSink.toc | tr -d '\r')
+          test "${TAG#v}" = "$version" || { echo "Tag $TAG, but TimeSink.toc says $version"; exit 1; }
+      - uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

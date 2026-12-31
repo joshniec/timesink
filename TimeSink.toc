@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: TimeSink
+## Notes: See where your playtime goes: quest looting, flights, travel, combat, deaths, AFK and more. Type /ts.
+## Author: Magion
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_PocketWatch_01
+## SavedVariables: TimeSinkDB
+## X-License: MIT
+## X-Website: https://github.com/joshniec/timesink
+
+Tracking.lua
+Stats.lua

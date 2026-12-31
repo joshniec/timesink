@@ -450,12 +450,9 @@ function X(k)
 end
 ev("QUEST_ACCEPTED", 7)
 ev("QUEST_ACCEPTED", 8)
-function UnitGUID(u)
-  return ({ player = "Player-1", pet = "Pet-1" })[u]
-end
 combat = true
 adv(20)
-ev("PARTY_KILL", "Player-1", "Creature-1")
+ev("PARTY_KILL", UnitGUID("player"), "Creature-1")
 ev("PARTY_KILL", "Pet-1", "Creature-2")
 combat = false
 adv(1)
@@ -466,7 +463,7 @@ ev("PARTY_KILL", "hidden", "x")
 grp = true
 ev("PARTY_KILL", "hidden", "x")
 ev("PARTY_KILL", "Player-2", "x")
-ev("PARTY_KILL", "Player-1", "x")
+ev("PARTY_KILL", UnitGUID("player"), "x")
 grp = false
 issecretvalue = nil
 assert(P().kills.n == 3 and C.stores.levelingGroup.kills.n == 1)
@@ -606,7 +603,7 @@ ev("QUEST_LOG_UPDATE")
 start(7777, 3, true)
 adv(3)
 ev("UNIT_SPELLCAST_CHANNEL_STOP", "player", g, 7777)
-ev("PARTY_KILL", "Player-1", "x")
+ev("PARTY_KILL", UnitGUID("player"), "x")
 slain = slain + 1
 ev("QUEST_LOG_UPDATE")
 adv(3)
@@ -617,7 +614,7 @@ ev("UNIT_SPELLCAST_CHANNEL_STOP", "player", g, 7777)
 slain = slain + 1
 ev("QUEST_LOG_UPDATE")
 adv(0.3)
-ev("PARTY_KILL", "Player-1", "x")
+ev("PARTY_KILL", UnitGUID("player"), "x")
 adv(3)
 assert(not TimeSinkDB.confirmed["7777|"])
 -- quest item used on a creature still is
@@ -680,7 +677,7 @@ end
 near(total(), P().online + C.stores.levelingGroup.online, 0.01)
 
 -- independent review ----------------------------------------------------
-local cf = TimeSinkDB.confirmed
+local confirmed = TimeSinkDB.confirmed
 function instantQuest(id)
   g = g + 1
   ev("UNIT_SPELLCAST_SUCCEEDED", "player", g, 3365)
@@ -696,7 +693,7 @@ ev("UNIT_SPELLCAST_CHANNEL_STOP", "player", g, 7779)
 adv(1.2)
 instantQuest(600)
 adv(3)
-assert(not cf["7779|"] and not cf["7779|Object #600"])
+assert(not confirmed["7779|"] and not confirmed["7779|Object #600"])
 obj = "Plain Chest"
 start(3365, 5)
 adv(5)
@@ -708,7 +705,7 @@ adv(0.5)
 instantQuest(602)
 adv(3)
 obj = nil
-assert(not cf["3365|Plain Chest"])
+assert(not confirmed["3365|Plain Chest"])
 do
   local n0 = P().work.Gathering.n
   obj = "Silverleaf"
@@ -723,7 +720,7 @@ do
   instantQuest(604)
   adv(3)
   obj = nil
-  assert(not cf["2366|Silverleaf"] and P().work.Gathering.n == n0 + 1)
+  assert(not confirmed["2366|Silverleaf"] and P().work.Gathering.n == n0 + 1)
 end
 -- a spell set off by the cast itself doesn't end its credit
 start(7780, 3)
@@ -734,7 +731,7 @@ adv(0.1)
 n = n + 1
 ev("QUEST_LOG_UPDATE")
 adv(3)
-assert(cf["7780|"])
+assert(confirmed["7780|"])
 -- group roll after a bandage
 grp = true
 start(7781, 3, true)
@@ -745,7 +742,7 @@ gathered = gathered + 1
 ev("QUEST_LOG_UPDATE")
 adv(3)
 grp = false
-assert(not cf["7781|"])
+assert(not confirmed["7781|"])
 -- fishing with a catch is listed by zone
 start(7620, 30, true)
 adv(12)
@@ -843,7 +840,7 @@ TimeSinkWindow.scroll:SetVerticalScroll(0)
 SlashCmdList.TIMESINK("")
 lvl = 21
 adv(400)
-ev("PARTY_KILL", "Player-1", "c")
+ev("PARTY_KILL", UnitGUID("player"), "c")
 adv(1)
 for _, p in ipairs({
   "doing/Traveling",
@@ -901,3 +898,73 @@ do
 end
 taxi = false
 adv(1)
+
+-- Version 1.0.0 told characters apart by first name only. Two sharing a first name
+-- shared an entry; whichever logs in first, each gets its own stats back.
+function sharedEntry()
+  local stores = ns.newBook()
+  local function played(name, level, seconds, zoneName)
+    stores[name].online = seconds
+    stores[name].playBy.level[level] = seconds
+    stores[name].playBy.zone[zoneName] = seconds
+  end
+  played("leveling", 18, 700, "The Barrens")
+  played("levelingGroup", 19, 100, "Ragefire Chasm")
+  played("max", 60, 20, "Orgrimmar")
+  played("maxGroup", 60, 300, "Dire Maul")
+  local entry =
+    { name = "Twin", realm = "R", class = "Mage", classFile = "MAGE", race = "Undead", level = 60 }
+  entry.stores, entry.clock, entry.accepted = stores, 1120, { [7] = 1000 }
+  TimeSinkDB = { version = 2, chars = { ["Twin-R"] = entry }, rules = {}, confirmed = {}, names = {} }
+end
+function logIn(id, last, class, classFile, level)
+  timers, guid, surname, cls, cf, lvl, taxi, dead, ghost, afk =
+    {}, id, last, class, classFile, level, false, false, false, false
+  loadAll()
+  C = TimeSinkDB.chars[id]
+end
+me = "Twin"
+for _, order in ipairs({ { "old", "young" }, { "young", "old" } }) do
+  sharedEntry()
+  for i, who in ipairs(order) do
+    if who == "old" then
+      logIn("Player-60", "Elder", "Mage", "MAGE", 60)
+      near(C.stores.max.online + C.stores.maxGroup.online, 320)
+      assert(C.stores.leveling.online + C.stores.levelingGroup.online == 0)
+    else
+      logIn("Player-19", "Younger", "Warrior", "WARRIOR", 19)
+      near(C.stores.leveling.online + C.stores.levelingGroup.online, 800)
+      assert(C.stores.max.online + C.stores.maxGroup.online == 0 and C.accepted[7] == 1000)
+    end
+    -- What is left waits, without the other one's class, until its owner logs in.
+    local rest = TimeSinkDB.chars["Twin-R"]
+    if i == 1 then
+      assert(rest and not rest.class)
+      dump()
+    else
+      assert(not rest)
+    end
+  end
+  SlashCmdList.TIMESINK("")
+  local names = {}
+  for _, row in ipairs(ns.visibleRows()) do
+    if row.node.id:find("^characters/Player") then
+      names[#names + 1] = row.node.name
+    end
+  end
+  table.sort(names)
+  assert(#names == 2 and table.concat(names):find("Twin Elder") and table.concat(names):find("Twin Younger"))
+end
+
+-- One character that went all the way to 60 keeps everything, and a third with the
+-- same first name takes nothing.
+sharedEntry()
+TimeSinkDB.chars["Twin-R"].stores.leveling.playBy.level[59] = 50
+logIn("Player-1", "Newcomer", "Warrior", "WARRIOR", 1)
+assert(C.stores.leveling.online == 0 and TimeSinkDB.chars["Twin-R"])
+logIn("Player-60", "Elder", "Mage", "MAGE", 60)
+near(
+  C.stores.leveling.online + C.stores.levelingGroup.online + C.stores.max.online + C.stores.maxGroup.online,
+  1120
+)
+assert(not TimeSinkDB.chars["Twin-R"])

@@ -470,9 +470,14 @@ local function paceSection(store)
       local rate = seconds >= 300 and string.format(": %.1f per Hour", n / seconds * 3600) or ""
       rows[i] = { id = id .. "/" .. label, name = label .. rate, n = n, countOnly = true }
     end
-    if not level and store.kills.hidden then
-      table.insert(rows, 2, { id = id .. "/hidden", name = "Group Kills, Killer Hidden by the Game",
-        n = store.kills.hidden, countOnly = true })
+    -- In a group the game doesn't tell who made a kill, so those are counted apart.
+    if store.kills.hidden then
+      local byLevel = store.kills.by.hiddenLevel or {}
+      local n = not level and store.kills.hidden or byLevel[level] and byLevel[level].n or 0
+      if n > 0 then
+        local rate = seconds >= 300 and string.format(": %.1f per Hour", n / seconds * 3600) or ""
+        table.insert(rows, 2, { id = id .. "/hidden", name = "Group Kills" .. rate, n = n, countOnly = true })
+      end
     end
     return rows
   end
@@ -623,7 +628,7 @@ local function placeSection(id, name, store, breakdown, options)
   }
 end
 
-local function playingId() return ns.char.name .. "-" .. ns.char.realm end
+local function playingId() return ns.charId end
 local function viewedId() return viewed or playingId() end
 
 -- "Thrall, Level 14 Orc Shaman", with the name in its class color. Just the name if
@@ -633,7 +638,7 @@ local function describe(id)
   local c = ns.db.chars[id]
   local color = c.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.classFile]
   local name = c.name or id:match("^[^-]+")
-  if c.realm and c.realm ~= ns.char.realm then name = name .. "-" .. c.realm end
+  if c.surname then name = name .. " " .. c.surname end
   local text = "|c" .. (color and color.colorStr or "ffffffff") .. name .. "|r"
   if not c.class then return text end
   return string.format("%s, Level %d %s %s", text, c.level or 0, c.race or "", c.class)
@@ -853,7 +858,8 @@ local function drawRow(row, node, depth)
   local color = node.section and "ffffd100" or node.text and "ff999999" or not (node.t or node.countOnly) and "ffe6cc80" or "ffffffff"
   row.name:SetText("|c" .. color .. (node.text or node.name) .. "|r")
   row.name:SetPoint("LEFT", x + 17, 0)
-  row.name:SetWidth(((node.t or node.countOnly) and 290 or LIST_WIDTH) - x - 17)
+  local cellsStart = (node.n and 290) or (node.t and 395) or LIST_WIDTH
+  row.name:SetWidth(cellsStart - x - 17)
 
   local cells = ns.cellsFor(node)
   for i, cell in ipairs(row.cells) do

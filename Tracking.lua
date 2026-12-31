@@ -670,7 +670,10 @@ local function onKill(attacker)
   end
   if not mine then
     if not attacker then
-      eachStore(function(store) store.kills.hidden = (store.kills.hidden or 0) + 1 end)
+      eachStore(function(store)
+        store.kills.hidden = (store.kills.hidden or 0) + 1
+        ns.bump(store.kills, "hiddenLevel", char.level or 0, 1, 0)
+      end)
     end
     return
   end
@@ -778,23 +781,73 @@ local function fillStores(c)
   end
 end
 
--- Who this character is, so it can be listed while you play another one.
+-- Who this character is, so it can be listed while you play another one. Names in
+-- Forever are a first name and a surname; only the two together are unique.
 local function saveIdentity()
   local class, classFile = UnitClass("player")
-  char.name, char.realm = UnitName("player"), GetRealmName()
+  local name, surname = UnitName("player")
+  char.name, char.surname = clean(name), presence(clean(surname))
   char.class, char.classFile = clean(class), clean(classFile)
   char.race = try(UnitRace, "player")
   char.level = try(UnitLevel, "player")
 end
 
+local function hasTime(store) return store ~= nil and store.online > 0 end
+
+-- Version 1.0.0 told characters apart by first name only, so two with the same one
+-- shared an entry. Takes what can be this character's out of it. Nobody goes from,
+-- say, level 19 straight to 60, so a gap like that means there were two characters.
+local function claimSharedEntry(oldId, level)
+  local old = db.chars[oldId]
+  if not old then return end
+  local highest = 0
+  for _, name in ipairs({ "leveling", "levelingGroup" }) do
+    for reached, seconds in pairs(old.stores[name].playBy.level) do
+      if seconds > 0 then highest = math.max(highest, reached) end
+    end
+  end
+  local atMax = hasTime(old.stores.max) or hasTime(old.stores.maxGroup)
+  local shared = atMax and highest > 0 and highest < MAX_LEVEL - 1
+
+  local mine
+  if shared then
+    mine = level >= MAX_LEVEL and { "max", "maxGroup" }
+      or level >= highest and { "leveling", "levelingGroup" } or {}
+  else
+    local _, classFile = UnitClass("player")
+    local fits = level >= (atMax and MAX_LEVEL or highest) and (not old.classFile or old.classFile == clean(classFile))
+    mine = fits and { "max", "maxGroup", "leveling", "levelingGroup" } or {}
+  end
+  if #mine == 0 then return end
+
+  local empty, left = ns.newBook(), false
+  for _, name in ipairs(mine) do
+    char.stores[name], old.stores[name] = old.stores[name], empty[name]
+  end
+  char.clock, char.accepted = old.clock, {}
+  for questID, since in pairs(old.accepted or {}) do char.accepted[questID] = since end
+
+  for _, store in pairs(old.stores) do left = left or hasTime(store) end
+  if left then
+    -- Until its owner logs in. Its class and race may have been this character's.
+    old.class, old.classFile, old.race, old.level = nil, nil, nil, nil
+  else
+    db.chars[oldId] = nil
+  end
+end
+
 local function login()
-  local id = UnitName("player") .. "-" .. GetRealmName()
-  db.chars[id] = db.chars[id] or { stores = ns.newBook() }
-  char = db.chars[id]
-  ns.char = char
+  local name = UnitName("player")
+  local oldId = name .. "-" .. (GetRealmName() or "")
+  local id = try(UnitGUID, "player") or oldId
   for _, c in pairs(db.chars) do
     fillStores(c)
   end
+  local isNew = not db.chars[id]
+  if isNew then db.chars[id] = { stores = ns.newBook() } end
+  char = db.chars[id]
+  ns.char, ns.charId = char, id
+  if isNew and id ~= oldId then claimSharedEntry(oldId, try(UnitLevel, "player") or 0) end
   saveIdentity()
   if TakeTaxiNode then hooksecurefunc("TakeTaxiNode", onFlightChosen) end
 end

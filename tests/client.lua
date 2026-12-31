@@ -123,8 +123,18 @@ function CreateFrame(_, n)
 end
 UIParent = {}
 SlashCmdList = {}
+-- `me` is the character's first name, `surname` the rest and `guid` its unique ID.
 function UnitName(u)
-  return ({ player = me or "Me", target = "Boar" })[u]
+  if u == "player" then
+    return me or "Me", surname
+  end
+  return ({ target = "Boar" })[u]
+end
+function UnitGUID(u)
+  if u == "player" then
+    return guid or (me or "Me") .. "-R"
+  end
+  return ({ pet = "Pet-1" })[u]
 end
 function GetRealmName()
   return "R"
@@ -155,8 +165,14 @@ speed = 0
 mount = false
 swim = false
 meals = {}
-NAMES =
-  { [433] = "Food", [430] = "Drink", [7620] = "Fishing", [2366] = "Herbalism", [2575] = "Mining", [8613] = "Skinning" }
+NAMES = {
+  [433] = "Food",
+  [430] = "Drink",
+  [7620] = "Fishing",
+  [2366] = "Herbalism",
+  [2575] = "Mining",
+  [8613] = "Skinning",
+}
 function IsInGroup()
   return grp
 end
@@ -221,7 +237,14 @@ C_Spell = {
 obj = nil
 Enum = {
   TooltipDataType = { Object = 5 },
-  PlayerInteractionType = { Merchant = 5, Banker = 8, Auctioneer = 21, MailInfo = 17, Trainer = 7, GuildBanker = 10 },
+  PlayerInteractionType = {
+    Merchant = 5,
+    Banker = 8,
+    Auctioneer = 21,
+    MailInfo = 17,
+    Trainer = 7,
+    GuildBanker = 10,
+  },
 }
 C_TooltipInfo = {
   GetWorldCursor = function()

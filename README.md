@@ -34,7 +34,7 @@ Everything is in one window with sections you can open and close. Click a charac
 - Tracking starts when you install it. The game doesn't tell addons what you did before.
 - Only cast bars that finish count. Instant loots and cancelled casts don't.
 - A cast counts as quest looting if you loot a quest item or an objective moves right after it. From then on, that object always counts.
-- The game hides some things from addons. AFK time isn't measured in dungeons, raids and PvP, and some kills in groups may not be credited to you.
+- The game hides some things from addons. AFK time isn't measured in dungeons, raids and PvP. Kills in a group are listed as Group Kills, because the game doesn't say who made them.
 - Mounts count as "Mounted". Travel forms count as "On Foot".
 
 ## Installing by hand

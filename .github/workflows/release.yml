@@ -3,7 +3,7 @@
 #   * a repository secret CF_API_KEY, a CurseForge API token
 #   * the line "## X-Curse-Project-ID: <number>" in TimeSink.toc
 # Without them, only the zip on GitHub is made.
-name: Release
+name: Release to CurseForge
 
 on:
   release:
@@ -14,8 +14,10 @@ permissions:
 
 jobs:
   test:
+    name: Time Trials
     uses: ./.github/workflows/test.yml
   publish:
+    name: Package and upload
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -28,7 +30,8 @@ jobs:
         run: |
           version=$(sed -n 's/^## Version: *//p' TimeSink.toc | tr -d '\r')
           test "${TAG#v}" = "$version" || { echo "Tag $TAG, but TimeSink.toc says $version"; exit 1; }
-      - uses: BigWigsMods/packager@v2
+      - name: Build the zip and send it off
+        uses: BigWigsMods/packager@v2
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

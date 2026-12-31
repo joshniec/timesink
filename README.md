@@ -56,6 +56,10 @@ python tests/run.py
 
 To release a version, update `## Version` in `TimeSink.toc` and `CHANGELOG.md`, then publish a GitHub release with that version as its tag.
 
+## AI disclosure
+
+TimeSink was made with AI. I came up with the idea, decided what it should do and play with it myself. The code, tests, logo and most of this page were created with Claude, Anthropic's AI assistant.
+
 ## License
 
 [MIT](LICENSE)

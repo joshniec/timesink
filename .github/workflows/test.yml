@@ -1,4 +1,4 @@
-name: Time Trials
+name: Addon Tests
 
 on:
   push:
@@ -11,14 +11,14 @@ permissions:
 
 jobs:
   test:
-    name: Simulated playthrough
+    name: Run tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install the Lua runtime
+      - name: Install Lua
         run: pip install lupa
-      - name: Play through every scenario
+      - name: Run tests
         run: python tests/run.py
